@@ -1,0 +1,44 @@
+
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: dockerfile.dev
+    ports:
+      - "5000:3000"
+      
+    volumes:
+      # Mount current code to container for hot reload
+      - .:/app
+      # Hide node_modules inside the container so we use the container's installed deps
+      - /app/node_modules
+    environment:
+      - DATABASE_URL=postgresql://user:pass@db:5432/mydb
+      - NODE_ENV=development
+    depends_on:
+      db:
+        condition: service_started  # Ensures DB starts before web
+    networks:
+      - app-network  # Isolate web and db
+
+  db:
+    image: postgres:15-alpine  # FIXED: Removed extra 's'
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=pass
+      - POSTGRES_DB=mydb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql  
+    ports:
+      - "5432:5432"  # Optional: expose only if you need to connect from host
+    networks:
+      - app-network  # Same network as web
+
+volumes:
+  pgdata:  # Named volume for database persistence
+
+networks:
+  app-network:
+    driver: bridge
